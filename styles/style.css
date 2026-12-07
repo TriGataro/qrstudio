@@ -17,6 +17,7 @@
   --accent-primary-hover: #4f46e5;
   --accent-success: #10b981;
   --accent-success-hover: #059669;
+  --accent-danger: #f43f5e;
   --accent-secondary: #334155;
   --accent-secondary-hover: #475569;
   --checker-a: #f1f5f9;
@@ -39,6 +40,7 @@
   --accent-primary-hover: #3730a3;
   --accent-success: #047857;
   --accent-success-hover: #065f46;
+  --accent-danger: #e11d48;
   --accent-secondary: #e2e8f0;
   --accent-secondary-hover: #cbd5e1;
   --checker-a: #ffffff;
@@ -61,6 +63,7 @@
   --accent-primary-hover: #70391c;
   --accent-success: #2f6f4e;
   --accent-success-hover: #23553b;
+  --accent-danger: #b91c1c;
   --accent-secondary: #e4d8c5;
   --accent-secondary-hover: #d5c5ac;
   --checker-a: #fbf7f0;
@@ -193,30 +196,6 @@ body.app-body {
   cursor: pointer;
 }
 
-.storage-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.42rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--text-muted);
-}
-
-.status-dot.is-active {
-  background-color: var(--accent-success);
-}
-
 /* ==========================================================================
    Estructura principal y tarjetas
    ========================================================================== */
@@ -288,10 +267,63 @@ body.app-body {
   gap: 0.45rem;
 }
 
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .field-label {
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-secondary);
+}
+
+.btn-icon-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-icon-action:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--accent-primary);
+}
+
+.btn-icon-action:active {
+  transform: scale(0.97);
+}
+
+.btn-icon-danger:hover {
+  border-color: var(--accent-danger);
+}
+
+.toolbar-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.btn-icon-danger .toolbar-icon {
+  color: var(--accent-danger);
 }
 
 .field-textarea,
@@ -312,7 +344,8 @@ body.app-body {
 
 .field-textarea:focus,
 .field-select:focus,
-.theme-select:focus {
+.theme-select:focus,
+.btn-icon-action:focus {
   outline: 2px solid var(--accent-primary);
   outline-offset: 1px;
 }
@@ -351,26 +384,6 @@ body.app-body {
 .color-hex {
   font-size: 0.85rem;
   color: var(--text-primary);
-}
-
-.live-option-row {
-  padding-top: 0.25rem;
-}
-
-.checkbox-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.checkbox-input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent-primary);
-  cursor: pointer;
 }
 
 /* ==========================================================================
@@ -649,7 +662,7 @@ body.app-body {
 }
 
 /* ==========================================================================
-   Footer con crédito a Trigataro e ícono de GitHub
+   Footer centrado con crédito a Trigataro e ícono de GitHub
    ========================================================================== */
 .site-footer {
   border-top: 1px solid var(--border-subtle);
@@ -660,18 +673,9 @@ body.app-body {
 
 .footer-inner {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  justify-content: center;
   text-align: center;
-}
-
-@media (min-width: 640px) {
-  .footer-inner {
-    flex-direction: row;
-    text-align: left;
-  }
 }
 
 .footer-credit {
@@ -702,10 +706,4 @@ body.app-body {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-}
-
-.footer-note {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-muted);
 }
