@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es" data-theme="midnight">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QR Studio — Generador de Códigos QR y LocalStorage</title>
+
+    <!-- Metadata del sitio, SEO y Open Graph -->
+    <meta
+      name="description"
+      content="Genera códigos QR personalizados, guárdalos en localStorage como resultado.png, compártelos en móvil o escritorio y descárgalos al instante."
+    />
+    <meta
+      name="keywords"
+      content="generador qr, codigo qr, localstorage, resultado.png, qr studio, trigataro"
+    />
+    <meta name="author" content="Trigataro" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta property="og:title" content="QR Studio — Generador de Códigos QR" />
+    <meta
+      property="og:description"
+      content="Crea códigos QR, persiste la imagen resultado.png en localStorage y compártela fácilmente."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://trigataro.github.io/PersonalProyects/img/logo.png"
+    />
+
+    <!-- Favicon e ícono principal del sitio -->
+    <link
+      rel="icon"
+      type="image/png"
+      href="https://trigataro.github.io/PersonalProyects/img/logo.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="https://trigataro.github.io/PersonalProyects/img/logo.png"
+    />
+
+    <!-- Tipografías y librería QRious con respaldo múltiple -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+    <!-- Hoja de estilos principal factorizada -->
+    <link rel="stylesheet" href="styles/style.css" />
+  </head>
+  <body class="app-body">
+    <!-- Encabezado con logo, selector de temas y estado de almacenamiento -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <img
+            src="https://trigataro.github.io/PersonalProyects/img/logo.png"
+            alt="Logo de QR Studio y Trigataro"
+            class="brand-logo"
+          />
+          <div>
+            <h1 class="brand-title">QR Studio</h1>
+            <p class="brand-subtitle">
+              Generador QR con <span class="mono">localStorage</span> (<span
+                class="mono"
+                >resultado.png</span
+              >)
+            </p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <!-- Selector de temas de color para mejorar la lectura -->
+          <label for="themeSelect" class="sr-only"
+            >Seleccionar tema de color</label
+          >
+          <select
+            id="themeSelect"
+            class="theme-select"
+            aria-label="Seleccionar tema de color"
+          >
+            <option value="midnight" selected>Tema: Medianoche (Oscuro)</option>
+            <option value="daylight">Tema: Luz Día (Alto Contraste)</option>
+            <option value="sepia">Tema: Lectura Suave (Cálido)</option>
+          </select>
+
+          <!-- Indicador de estado de persistencia -->
+          <div id="storageBadge" class="storage-badge">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="statusText">Sin imagen en almacenamiento</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Contenido principal responsive -->
+    <main class="container main-content">
+      <div class="workspace-grid">
+        <!-- Panel izquierdo: configuración del código QR -->
+        <section class="card config-panel" aria-labelledby="configHeading">
+          <h2 id="configHeading" class="card-title">
+            Configuración del Código QR
+          </h2>
+          <p class="card-description">
+            Ingresa un enlace o texto. Antes de guardar, se limpia el
+            almacenamiento anterior y el nuevo QR se guarda como
+            <code class="mono inline-code">resultado.png</code>.
+          </p>
+
+          <div class="form-stack">
+            <div class="field-group">
+              <label for="qrText" class="field-label"
+                >Contenido (URL, texto, contacto...)</label
+              >
+              <textarea
+                id="qrText"
+                rows="3"
+                placeholder="https://ejemplo.com o escribe tu mensaje aquí..."
+                class="field-textarea"
+              >
+https://trigataro.github.io/PersonalProyects</textarea
+              >
+            </div>
+
+            <div class="options-grid">
+              <div class="field-group">
+                <label for="qrSize" class="field-label">Resolución (px)</label>
+                <select id="qrSize" class="field-select">
+                  <option value="256">256 × 256 px</option>
+                  <option value="512" selected>
+                    512 × 512 px (Recomendado)
+                  </option>
+                  <option value="1024">1024 × 1024 px (Alta calidad)</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="qrLevel" class="field-label"
+                  >Corrección de errores</label
+                >
+                <select id="qrLevel" class="field-select">
+                  <option value="L">Bajo (7%)</option>
+                  <option value="M" selected>Medio (15%)</option>
+                  <option value="Q">Cuartil (25%)</option>
+                  <option value="H">Alto (30%)</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="qrFgColor" class="field-label">Color del QR</label>
+                <div class="color-picker-box">
+                  <input
+                    type="color"
+                    id="qrFgColor"
+                    value="#0f172a"
+                    class="color-input"
+                  />
+                  <span id="fgHex" class="mono color-hex">#0F172A</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="qrBgColor" class="field-label"
+                  >Color de fondo</label
+                >
+                <div class="color-picker-box">
+                  <input
+                    type="color"
+                    id="qrBgColor"
+                    value="#ffffff"
+                    class="color-input"
+                  />
+                  <span id="bgHex" class="mono color-hex">#FFFFFF</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="live-option-row">
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  id="liveUpdate"
+                  checked
+                  class="checkbox-input"
+                />
+                <span
+                  >Generar y guardar en tiempo real al cambiar opciones</span
+                >
+              </label>
+            </div>
+
+            <div class="actions-row">
+              <button id="generateBtn" type="button" class="btn btn-primary">
+                <svg
+                  class="btn-icon"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
+                  />
+                </svg>
+                Generar y Guardar en Storage
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel derecho: vista previa, descarga y botón compartir -->
+        <section class="card preview-panel" aria-labelledby="previewHeading">
+          <div class="preview-header">
+            <h2 id="previewHeading" class="card-title">
+              Vista Previa desde Storage
+            </h2>
+            <span class="mono file-pill">resultado.png</span>
+          </div>
+
+          <div class="preview-box checkerboard">
+            <!-- Canvas auxiliar para renderizar la imagen QR antes de guardarla en PNG -->
+            <canvas id="qrCanvas" class="is-hidden"></canvas>
+            <!-- Imagen cargada desde localStorage -->
+            <img
+              id="qrPreviewImg"
+              alt="Vista previa de resultado.png"
+              class="preview-image"
+            />
+            <div id="emptyState" class="empty-state is-hidden">
+              <p class="empty-title">No hay imagen guardada</p>
+              <p class="empty-subtitle">
+                Genera un QR para guardarlo como
+                <span class="mono">resultado.png</span> en
+                <span class="mono">localStorage</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="meta-box">
+            <div class="meta-row">
+              <span class="meta-label">Clave en localStorage:</span>
+              <span class="mono meta-value-accent">qr_resultado_png</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Nombre de archivo:</span>
+              <span id="metaFilename" class="mono meta-value"
+                >resultado.png</span
+              >
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Tamaño aproximado:</span>
+              <span id="metaSize" class="mono meta-value">0 KB</span>
+            </div>
+          </div>
+
+          <div class="preview-actions">
+            <button id="downloadBtn" type="button" class="btn btn-success">
+              <svg
+                class="btn-icon"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+                />
+              </svg>
+              Descargar resultado.png
+            </button>
+
+            <!-- Botón compartir compatible con celulares (Web Share API) y computadores (copiar/compartir fallback) -->
+            <button id="shareBtn" type="button" class="btn btn-secondary">
+              <svg
+                class="btn-icon"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"
+                />
+              </svg>
+              Compartir QR
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Diálogo fallback en escritorio cuando el navegador no soporta Web Share API -->
+    <div
+      id="shareModal"
+      class="modal-backdrop is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shareModalTitle"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="shareModalTitle" class="modal-title">
+            Compartir desde Computador
+          </h3>
+          <button
+            id="closeShareModalBtn"
+            type="button"
+            class="modal-close-btn"
+            aria-label="Cerrar ventana"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="modal-text">
+          Tu navegador de escritorio no expone el menú nativo para archivos;
+          puedes copiar el contenido o descargar
+          <span class="mono">resultado.png</span>.
+        </p>
+        <div class="modal-actions">
+          <button id="copyQrContentBtn" type="button" class="btn btn-primary">
+            Copiar enlace o texto
+          </button>
+          <button id="modalDownloadBtn" type="button" class="btn btn-success">
+            Descargar resultado.png
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notificación flotante tipo toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <span class="toast-dot"></span>
+      <span id="toastMsg">Listo</span>
+    </div>
+
+    <!-- Footer solicitado con marca, ícono de GitHub y enlace externo -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p class="footer-credit">
+          <span>Página hecha por</span>
+          <a
+            href="https://trigataro.github.io/PersonalProyects"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="footer-link"
+          >
+            <span>Trigataro</span>
+            <svg
+              class="github-icon"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+              />
+            </svg>
+          </a>
+        </p>
+        <p class="footer-note">
+          Imagen almacenada localmente como
+          <span class="mono">resultado.png</span> en
+          <span class="mono">localStorage</span>.
+        </p>
+      </div>
+    </footer>
+
+    <!-- Punto de entrada JavaScript en js/index.js -->
+    <script src="js/index.js"></script>
+  </body>
+</html>
