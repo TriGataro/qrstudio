@@ -8,6 +8,7 @@ const APP_CONFIG = {
   storageThemeKey: 'qr_studio_theme',
   filename: 'resultado.png',
   toastDurationMs: 2800,
+  autoSaveDebounceMs: 120,
   defaults: {
     theme: 'midnight',
     size: 512,
@@ -16,6 +17,20 @@ const APP_CONFIG = {
     background: '#ffffff'
   }
 };
+
+/**
+ * Normaliza un color hexadecimal a formato #rrggbb en minúsculas.
+ * @param {string} hex
+ * @param {string} fallback
+ * @returns {string}
+ */
+function normalizeHexColor(hex, fallback) {
+  if (typeof hex !== 'string') return fallback;
+  const trimmed = hex.trim();
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(trimmed);
+  if (!match) return fallback;
+  return `#${match[1].toLowerCase()}`;
+}
 
 /**
  * Obtiene y centraliza las referencias a los elementos del DOM.
@@ -192,17 +207,47 @@ function applyTheme(dom, themeName) {
 }
 
 /**
- * Lee los parámetros actuales ingresados por el usuario.
+ * Sincroniza el input de color y su etiqueta hexadecimal visible.
+ * @param {HTMLInputElement} colorInput
+ * @param {HTMLElement} hexLabel
+ * @param {string} rawColor
+ * @param {string} fallback
+ * @returns {string} Color normalizado en formato #rrggbb.
+ */
+function syncColorControl(colorInput, hexLabel, rawColor, fallback) {
+  const normalized = normalizeHexColor(rawColor, fallback);
+  colorInput.value = normalized;
+  hexLabel.textContent = normalized.toUpperCase();
+  return normalized;
+}
+
+/**
+ * Lee los parámetros actuales ingresados por el usuario, asegurando colores y tamaño válidos.
  * @param {Object} dom
  * @returns {Object}
  */
 function collectQrOptions(dom) {
+  const foreground = syncColorControl(
+    dom.qrFgColor,
+    dom.fgHex,
+    dom.qrFgColor.value,
+    APP_CONFIG.defaults.foreground
+  );
+  const background = syncColorControl(
+    dom.qrBgColor,
+    dom.bgHex,
+    dom.qrBgColor.value,
+    APP_CONFIG.defaults.background
+  );
+  const parsedSize = parseInt(dom.qrSize.value, 10);
+  const size = Number.isFinite(parsedSize) && parsedSize >= 64 ? parsedSize : APP_CONFIG.defaults.size;
+
   return {
     text: dom.qrText.value.trim(),
-    size: parseInt(dom.qrSize.value, 10) || APP_CONFIG.defaults.size,
+    size,
     level: dom.qrLevel.value || APP_CONFIG.defaults.level,
-    foreground: dom.qrFgColor.value || APP_CONFIG.defaults.foreground,
-    background: dom.qrBgColor.value || APP_CONFIG.defaults.background
+    foreground,
+    background
   };
 }
 
@@ -219,52 +264,83 @@ function hydrateFormFromMeta(dom, meta) {
   if (meta.level) dom.qrLevel.value = meta.level;
 
   if (meta.foreground) {
-    dom.qrFgColor.value = meta.foreground;
-    dom.fgHex.textContent = meta.foreground.toUpperCase();
+    syncColorControl(dom.qrFgColor, dom.fgHex, meta.foreground, APP_CONFIG.defaults.foreground);
   }
 
   if (meta.background) {
-    dom.qrBgColor.value = meta.background;
-    dom.bgHex.textContent = meta.background.toUpperCase();
+    syncColorControl(dom.qrBgColor, dom.bgHex, meta.background, APP_CONFIG.defaults.background);
   }
 }
 
 /**
- * Dibuja el código QR en el canvas y devuelve su representación PNG en Base64.
- * Incluye verificación de disponibilidad de QRious y respaldo en canvas si el CDN tarda o falla.
+ * Reinicia completamente el canvas para evitar residuos o desajustes al cambiar de tamaño.
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} size
+ */
+function resetCanvasForSize(canvas, size) {
+  canvas.width = size;
+  canvas.height = size;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+  canvas.removeAttribute('width');
+  canvas.removeAttribute('height');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+  }
+}
+
+/**
+ * Dibuja el código QR en un canvas cuadrado exacto según el tamaño solicitado
+ * y devuelve su representación PNG en Base64 sin descuadres.
  * @param {HTMLCanvasElement} canvas
  * @param {Object} options
  * @returns {string}
  */
 function buildQrPngDataUrl(canvas, options) {
-  // Asegurar dimensiones explícitas del canvas antes de dibujar
-  canvas.width = options.size;
-  canvas.height = options.size;
+  const size = options.size;
+  resetCanvasForSize(canvas, size);
 
   if (typeof window.QRious === 'function') {
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = size;
+    tempCanvas.height = size;
+
     new window.QRious({
-      element: canvas,
+      element: tempCanvas,
       value: options.text,
-      size: options.size,
+      size,
       level: options.level,
       foreground: options.foreground,
       background: options.background,
-      padding: Math.round(options.size * 0.04)
+      padding: Math.round(size * 0.04)
     });
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = options.background;
+      ctx.fillRect(0, 0, size, size);
+      // Dibujar el QR centrado y escalado exactamente al lienzo cuadrado de `size x size`
+      ctx.drawImage(tempCanvas, 0, 0, tempCanvas.width, tempCanvas.height, 0, 0, size, size);
+    }
+
     return canvas.toDataURL('image/png');
   }
 
-  // Respaldo de emergencia si ninguna CDN de QRious cargó: dibuja matriz determinista legible en canvas
+  // Respaldo de emergencia si ninguna CDN de QRious cargó: matriz cuadrada centrada
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const pad = Math.round(options.size * 0.06);
+    const pad = Math.round(size * 0.06);
     const cells = 21;
-    const cellSize = Math.floor((options.size - pad * 2) / cells);
+    const cellSize = Math.max(1, Math.floor((size - pad * 2) / cells));
     const totalGrid = cellSize * cells;
-    const offset = Math.floor((options.size - totalGrid) / 2);
+    const offset = Math.floor((size - totalGrid) / 2);
 
     ctx.fillStyle = options.background;
-    ctx.fillRect(0, 0, options.size, options.size);
+    ctx.fillRect(0, 0, size, size);
     ctx.fillStyle = options.foreground;
 
     let hash = 2166136261;
@@ -310,6 +386,9 @@ function renderPreviewFromStorage(dom) {
   const { dataUrl, meta } = storageManager.loadQr();
 
   if (dataUrl) {
+    const targetSize = (meta && meta.size) || parseInt(dom.qrSize.value, 10) || APP_CONFIG.defaults.size;
+    dom.qrPreviewImg.removeAttribute('src');
+    dom.qrPreviewImg.dataset.qrSize = String(targetSize);
     dom.qrPreviewImg.src = dataUrl;
     dom.qrPreviewImg.classList.remove('is-hidden');
     dom.emptyState.classList.add('is-hidden');
@@ -322,6 +401,7 @@ function renderPreviewFromStorage(dom) {
   }
 
   dom.qrPreviewImg.removeAttribute('src');
+  dom.qrPreviewImg.removeAttribute('data-qr-size');
   dom.qrPreviewImg.classList.add('is-hidden');
   dom.emptyState.classList.remove('is-hidden');
   dom.downloadBtn.disabled = true;
@@ -451,12 +531,25 @@ async function shareStoredQr(dom, notify) {
 }
 
 /**
- * Registra los eventos de la interfaz, temas, portapapeles, limpieza, generación, descarga y compartir.
+ * Registra los eventos de la interfaz, temas, portapapeles, limpieza, regeneración automática y compartir.
  * @param {Object} dom
  * @param {Function} notify
  * @param {Function} generateAndSave
  */
 function attachEventListeners(dom, notify, generateAndSave) {
+  let debounceTimerId = null;
+
+  /**
+   * Programa una regeneración y guardado automático con un breve debounce para evitar saturar
+   * el almacenamiento al arrastrar selectores de color o escribir rápidamente.
+   */
+  function scheduleAutoRegenerate() {
+    clearTimeout(debounceTimerId);
+    debounceTimerId = setTimeout(() => {
+      generateAndSave(false);
+    }, APP_CONFIG.autoSaveDebounceMs);
+  }
+
   dom.themeSelect.addEventListener('change', (event) => {
     applyTheme(dom, event.target.value);
     notify(`Tema cambiado a "${event.target.options[event.target.selectedIndex].text}".`);
@@ -468,19 +561,47 @@ function attachEventListeners(dom, notify, generateAndSave) {
   // Limpiar el contenido del cuadro de texto
   dom.clearTextBtn.addEventListener('click', () => clearTextBox(dom, notify));
 
-  // Generar y guardar manualmente en localStorage
+  // Generar y guardar manualmente en localStorage con confirmación
   dom.generateBtn.addEventListener('click', () => generateAndSave(true));
   dom.downloadBtn.addEventListener('click', () => downloadStoredQr(notify));
   dom.shareBtn.addEventListener('click', () => shareStoredQr(dom, notify));
 
-  // Actualizar etiqueta hexadecimal de color
-  dom.qrFgColor.addEventListener('input', (event) => {
-    dom.fgHex.textContent = event.target.value.toUpperCase();
+  // Regenerar y guardar automáticamente al cambiar texto, resolución o nivel de corrección
+  dom.qrText.addEventListener('input', scheduleAutoRegenerate);
+  dom.qrSize.addEventListener('change', () => {
+    clearTimeout(debounceTimerId);
+    generateAndSave(false);
+  });
+  dom.qrLevel.addEventListener('change', () => {
+    clearTimeout(debounceTimerId);
+    generateAndSave(false);
   });
 
-  dom.qrBgColor.addEventListener('input', (event) => {
-    dom.bgHex.textContent = event.target.value.toUpperCase();
-  });
+  // Actualizar etiqueta hexadecimal y regenerar/guardar automáticamente al cambiar colores
+  const handleFgColorChange = (event) => {
+    syncColorControl(
+      dom.qrFgColor,
+      dom.fgHex,
+      event.target.value,
+      APP_CONFIG.defaults.foreground
+    );
+    scheduleAutoRegenerate();
+  };
+
+  const handleBgColorChange = (event) => {
+    syncColorControl(
+      dom.qrBgColor,
+      dom.bgHex,
+      event.target.value,
+      APP_CONFIG.defaults.background
+    );
+    scheduleAutoRegenerate();
+  };
+
+  dom.qrFgColor.addEventListener('input', handleFgColorChange);
+  dom.qrFgColor.addEventListener('change', () => generateAndSave(false));
+  dom.qrBgColor.addEventListener('input', handleBgColorChange);
+  dom.qrBgColor.addEventListener('change', () => generateAndSave(false));
 
   // Controles del modal fallback para computadoras
   dom.closeShareModalBtn.addEventListener('click', () => {
@@ -518,6 +639,10 @@ function bootstrapApp() {
   const notify = createToastController(dom.toast, dom.toastMsg);
 
   applyTheme(dom, storageManager.loadTheme());
+  syncColorControl(dom.qrFgColor, dom.fgHex, dom.qrFgColor.value, APP_CONFIG.defaults.foreground);
+  syncColorControl(dom.qrBgColor, dom.bgHex, dom.qrBgColor.value, APP_CONFIG.defaults.background);
+
+  let isAlertingStorageError = false;
 
   /**
    * Limpia localStorage previamente, genera el QR, guarda resultado.png y si falla pregunta qué hacer.
@@ -538,6 +663,9 @@ function bootstrapApp() {
     const saveResult = storageManager.saveQr(pngDataUrl, options);
 
     if (!saveResult.ok) {
+      if (isAlertingStorageError) return;
+      isAlertingStorageError = true;
+
       // Preguntar al usuario qué hacer cuando no es posible guardar en localStorage
       const shouldDownloadDirectly = window.confirm(
         'No se pudo guardar resultado.png en localStorage (puede estar lleno o bloqueado).\n\n' +
@@ -545,6 +673,8 @@ function bootstrapApp() {
         '• Aceptar: Descargar resultado.png directamente ahora.\n' +
         '• Cancelar: Mostrar solo la vista previa temporal sin guardar en localStorage.'
       );
+
+      isAlertingStorageError = false;
 
       if (shouldDownloadDirectly) {
         const anchor = document.createElement('a');
@@ -555,6 +685,7 @@ function bootstrapApp() {
         document.body.removeChild(anchor);
         notify(`Descargando ${APP_CONFIG.filename} directamente.`);
       } else {
+        dom.qrPreviewImg.removeAttribute('src');
         dom.qrPreviewImg.src = pngDataUrl;
         dom.qrPreviewImg.classList.remove('is-hidden');
         dom.emptyState.classList.add('is-hidden');
