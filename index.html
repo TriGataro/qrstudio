@@ -52,7 +52,7 @@
     <link rel="stylesheet" href="styles/style.css" />
   </head>
   <body class="app-body">
-    <!-- Encabezado con logo, selector de temas y estado de almacenamiento -->
+    <!-- Encabezado con logo y selector de temas -->
     <header class="site-header">
       <div class="container header-inner">
         <div class="brand-group">
@@ -86,12 +86,6 @@
             <option value="daylight">Tema: Luz Día (Alto Contraste)</option>
             <option value="sepia">Tema: Lectura Suave (Cálido)</option>
           </select>
-
-          <!-- Indicador de estado de persistencia -->
-          <div id="storageBadge" class="storage-badge">
-            <span id="statusDot" class="status-dot"></span>
-            <span id="statusText">Sin imagen en almacenamiento</span>
-          </div>
         </div>
       </div>
     </header>
@@ -105,16 +99,67 @@
             Configuración del Código QR
           </h2>
           <p class="card-description">
-            Ingresa un enlace o texto. Antes de guardar, se limpia el
+            Ingresa o pega un enlace o texto. Antes de guardar, se limpia el
             almacenamiento anterior y el nuevo QR se guarda como
             <code class="mono inline-code">resultado.png</code>.
           </p>
 
           <div class="form-stack">
             <div class="field-group">
-              <label for="qrText" class="field-label"
-                >Contenido (URL, texto, contacto...)</label
-              >
+              <div class="field-label-row">
+                <label for="qrText" class="field-label"
+                  >Contenido (URL, texto, contacto...)</label
+                >
+                <div class="field-toolbar">
+                  <button
+                    id="pasteBtn"
+                    type="button"
+                    class="btn-icon-action"
+                    title="Pegar inmediatamente desde el portapapeles"
+                    aria-label="Pegar inmediatamente desde el portapapeles"
+                  >
+                    <svg
+                      class="toolbar-icon"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"
+                      />
+                    </svg>
+                    <span>Pegar</span>
+                  </button>
+
+                  <button
+                    id="clearTextBtn"
+                    type="button"
+                    class="btn-icon-action btn-icon-danger"
+                    title="Limpiar contenido del cuadro de texto"
+                    aria-label="Limpiar contenido del cuadro de texto"
+                  >
+                    <svg
+                      class="toolbar-icon"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M6 18L18 6M6 6l12 12"
+                      />
+                    </svg>
+                    <span>Limpiar</span>
+                  </button>
+                </div>
+              </div>
               <textarea
                 id="qrText"
                 rows="3"
@@ -176,20 +221,6 @@ https://trigataro.github.io/PersonalProyects</textarea
                   <span id="bgHex" class="mono color-hex">#FFFFFF</span>
                 </div>
               </div>
-            </div>
-
-            <div class="live-option-row">
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
-                  id="liveUpdate"
-                  checked
-                  class="checkbox-input"
-                />
-                <span
-                  >Generar y guardar en tiempo real al cambiar opciones</span
-                >
-              </label>
             </div>
 
             <div class="actions-row">
@@ -342,7 +373,7 @@ https://trigataro.github.io/PersonalProyects</textarea
       <span id="toastMsg">Listo</span>
     </div>
 
-    <!-- Footer solicitado con marca, ícono de GitHub y enlace externo -->
+    <!-- Footer centrado con marca, ícono de GitHub y enlace externo -->
     <footer class="site-footer">
       <div class="container footer-inner">
         <p class="footer-credit">
@@ -367,11 +398,6 @@ https://trigataro.github.io/PersonalProyects</textarea
               />
             </svg>
           </a>
-        </p>
-        <p class="footer-note">
-          Imagen almacenada localmente como
-          <span class="mono">resultado.png</span> en
-          <span class="mono">localStorage</span>.
         </p>
       </div>
     </footer>
