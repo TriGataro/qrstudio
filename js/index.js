@@ -24,6 +24,8 @@ const APP_CONFIG = {
 function getDomRefs() {
   return {
     themeSelect: document.getElementById('themeSelect'),
+    pasteBtn: document.getElementById('pasteBtn'),
+    clearTextBtn: document.getElementById('clearTextBtn'),
     qrText: document.getElementById('qrText'),
     qrSize: document.getElementById('qrSize'),
     qrLevel: document.getElementById('qrLevel'),
@@ -31,15 +33,12 @@ function getDomRefs() {
     qrBgColor: document.getElementById('qrBgColor'),
     fgHex: document.getElementById('fgHex'),
     bgHex: document.getElementById('bgHex'),
-    liveUpdate: document.getElementById('liveUpdate'),
     generateBtn: document.getElementById('generateBtn'),
     downloadBtn: document.getElementById('downloadBtn'),
     shareBtn: document.getElementById('shareBtn'),
     qrCanvas: document.getElementById('qrCanvas'),
     qrPreviewImg: document.getElementById('qrPreviewImg'),
     emptyState: document.getElementById('emptyState'),
-    statusDot: document.getElementById('statusDot'),
-    statusText: document.getElementById('statusText'),
     metaFilename: document.getElementById('metaFilename'),
     metaSize: document.getElementById('metaSize'),
     shareModal: document.getElementById('shareModal'),
@@ -317,8 +316,6 @@ function renderPreviewFromStorage(dom) {
     dom.downloadBtn.disabled = false;
     dom.shareBtn.disabled = false;
 
-    dom.statusDot.classList.add('is-active');
-    dom.statusText.textContent = `Guardado en localStorage (${APP_CONFIG.filename})`;
     dom.metaFilename.textContent = (meta && meta.filename) || APP_CONFIG.filename;
     dom.metaSize.textContent = estimateBase64Kb(dataUrl);
     return;
@@ -330,10 +327,53 @@ function renderPreviewFromStorage(dom) {
   dom.downloadBtn.disabled = true;
   dom.shareBtn.disabled = true;
 
-  dom.statusDot.classList.remove('is-active');
-  dom.statusText.textContent = 'Sin imagen en almacenamiento';
   dom.metaFilename.textContent = APP_CONFIG.filename;
   dom.metaSize.textContent = '0 KB';
+}
+
+/**
+ * Lee texto desde el portapapeles del sistema y lo pega inmediatamente en el cuadro de texto,
+ * generando y guardando el código QR al instante.
+ * @param {Object} dom
+ * @param {Function} notify
+ * @param {Function} generateAndSave
+ */
+async function pasteFromClipboard(dom, notify, generateAndSave) {
+  if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+    dom.qrText.focus();
+    notify('Tu navegador no permite leer el portapapeles directamente; usa Ctrl+V o Cmd+V.');
+    return;
+  }
+
+  try {
+    const clipboardText = await navigator.clipboard.readText();
+    const cleanedText = clipboardText.trim();
+
+    if (!cleanedText) {
+      notify('El portapapeles está vacío o no contiene texto.');
+      return;
+    }
+
+    dom.qrText.value = cleanedText;
+    dom.qrText.focus();
+    generateAndSave(false);
+    notify('Texto pegado inmediatamente y QR generado.');
+  } catch (error) {
+    console.warn('Permiso denegado o error al leer el portapapeles:', error);
+    dom.qrText.focus();
+    notify('Permiso de portapapeles bloqueado; pega manualmente con Ctrl+V o Cmd+V.');
+  }
+}
+
+/**
+ * Limpia el contenido del cuadro de texto y devuelve el foco al campo.
+ * @param {Object} dom
+ * @param {Function} notify
+ */
+function clearTextBox(dom, notify) {
+  dom.qrText.value = '';
+  dom.qrText.focus();
+  notify('Cuadro de texto limpiado.');
 }
 
 /**
@@ -411,7 +451,7 @@ async function shareStoredQr(dom, notify) {
 }
 
 /**
- * Registra los eventos de la interfaz, temas, generación, descarga y compartir.
+ * Registra los eventos de la interfaz, temas, portapapeles, limpieza, generación, descarga y compartir.
  * @param {Object} dom
  * @param {Function} notify
  * @param {Function} generateAndSave
@@ -422,26 +462,24 @@ function attachEventListeners(dom, notify, generateAndSave) {
     notify(`Tema cambiado a "${event.target.options[event.target.selectedIndex].text}".`);
   });
 
+  // Pegar inmediatamente al presionar el botón del portapapeles
+  dom.pasteBtn.addEventListener('click', () => pasteFromClipboard(dom, notify, generateAndSave));
+
+  // Limpiar el contenido del cuadro de texto
+  dom.clearTextBtn.addEventListener('click', () => clearTextBox(dom, notify));
+
+  // Generar y guardar manualmente en localStorage
   dom.generateBtn.addEventListener('click', () => generateAndSave(true));
   dom.downloadBtn.addEventListener('click', () => downloadStoredQr(notify));
   dom.shareBtn.addEventListener('click', () => shareStoredQr(dom, notify));
 
+  // Actualizar etiqueta hexadecimal de color
   dom.qrFgColor.addEventListener('input', (event) => {
     dom.fgHex.textContent = event.target.value.toUpperCase();
-    if (dom.liveUpdate.checked) generateAndSave(false);
   });
 
   dom.qrBgColor.addEventListener('input', (event) => {
     dom.bgHex.textContent = event.target.value.toUpperCase();
-    if (dom.liveUpdate.checked) generateAndSave(false);
-  });
-
-  ['input', 'change'].forEach((eventName) => {
-    [dom.qrText, dom.qrSize, dom.qrLevel].forEach((inputEl) => {
-      inputEl.addEventListener(eventName, () => {
-        if (dom.liveUpdate.checked) generateAndSave(false);
-      });
-    });
   });
 
   // Controles del modal fallback para computadoras
@@ -522,7 +560,6 @@ function bootstrapApp() {
         dom.emptyState.classList.add('is-hidden');
         dom.downloadBtn.disabled = false;
         dom.shareBtn.disabled = false;
-        dom.statusText.textContent = 'Vista previa temporal (sin guardar)';
         notify('Mostrando vista previa sin guardar en localStorage.');
       }
       return;
